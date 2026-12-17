@@ -1,0 +1,222 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum SessionStatus {
+  ACTIVE
+  INACTIVE
+  BANNED
+  RESTRICTED
+}
+
+enum ConversationStatus {
+  ACTIVE
+  ENDED
+  REPORTED
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+enum BanStatus {
+  ACTIVE
+  EXPIRED
+}
+
+enum BanType {
+  TEMPORARY
+  PERMANENT
+}
+
+enum ReportCategory {
+  HARASSMENT
+  SEXUAL_HARASSMENT
+  THREATS
+  SCAMS
+  SPAM
+  IMPERSONATION
+  SUSPECTED_UNDERAGE
+  OTHER
+}
+
+model User {
+  id              String    @id @default(uuid())
+  createdAt       DateTime  @default(now())
+  gender          Gender
+  is18Plus        Boolean
+  countryEligible Boolean   @default(false)
+  isBanned        Boolean   @default(false)
+  banExpiresAt    DateTime?
+  banType         BanType?
+  bannedAt        DateTime?
+  bannedReason    String?
+  reportCount     Int       @default(0)
+
+  sessions            Session[]
+  conversationParts   ConversationParticipant[]
+  sentReports         Report[]    @relation("ReporterReports")
+  receivedReports     Report[]    @relation("TargetReports")
+  blocksGiven         Block[]     @relation("BlocksGiven")
+  blocksReceived      Block[]     @relation("BlocksReceived")
+  bans                Ban[]
+  moderationActions   ModAction[] @relation("ModerationTarget")
+  adminActions        ModAction[] @relation("ModerationAdmin")
+  securityEvents      SecurityEvent[]
+
+  @@index([gender, isBanned])
+  @@index([createdAt])
+}
+
+model Session {
+  id             String        @id @default(uuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status         SessionStatus @default(ACTIVE)
+  createdAt      DateTime      @default(now())
+  lastSeenAt     DateTime      @default(now())
+  ipAddress      String?
+  userAgent      String?
+  conversationId String?       @unique
+  tokenHash      String?       @unique
+
+  @@index([userId, status])
+  @@index([lastSeenAt])
+}
+
+model Admin {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  role         String   @default("ADMIN")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  lastLoginAt  DateTime?
+
+  @@index([email])
+}
+
+model Conversation {
+  id        String             @id @default(uuid())
+  status    ConversationStatus @default(ACTIVE)
+  createdAt DateTime           @default(now())
+  endedAt   DateTime?
+
+  participants ConversationParticipant[]
+  reports      Report[]
+
+  @@index([status, createdAt])
+}
+
+model ConversationParticipant {
+  id             String    @id @default(uuid())
+  conversationId String
+  userId         String
+  joinedAt       DateTime  @default(now())
+  leftAt         DateTime?
+  socketId       String?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+  @@index([conversationId])
+}
+
+// NOTE (zero-persistence): ChatMessage model intentionally REMOVED.
+// Message bodies are never stored in PostgreSQL (or anywhere persistent).
+// Reports below are metadata-only moderation records (see docs/security.md
+// "Moderation evidence" retention policy) — never chat transcripts.
+
+model Report {
+  id             String         @id @default(uuid())
+  createdAt      DateTime       @default(now())
+  status         ReportStatus   @default(PENDING)
+  reporterId     String
+  targetUserId   String
+  conversationId String?
+  category       ReportCategory
+  description    String?
+  resolvedAt     DateTime?
+  adminNotes     String?
+
+  reporter     User          @relation("ReporterReports", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetUser   User          @relation("TargetReports", fields: [targetUserId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([targetUserId])
+  @@index([reporterId])
+}
+
+model Block {
+  id            String   @id @default(uuid())
+  createdAt     DateTime @default(now())
+  userId        String
+  blockedUserId String
+
+  user        User @relation("BlocksGiven", fields: [userId], references: [id], onDelete: Cascade)
+  blockedUser User @relation("BlocksReceived", fields: [blockedUserId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, blockedUserId])
+  @@index([userId])
+}
+
+model Ban {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  expiresAt DateTime?
+  type      BanType   @default(TEMPORARY)
+  status    BanStatus @default(ACTIVE)
+  reason    String?
+  appliedBy String?
+  userId    String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([expiresAt])
+}
+
+model ModAction {
+  id           String   @id @default(uuid())
+  createdAt    DateTime @default(now())
+  type         String
+  description  String?
+  adminId      String?
+  targetUserId String?
+
+  admin      User? @relation("ModerationAdmin", fields: [adminId], references: [id], onDelete: SetNull)
+  targetUser User? @relation("ModerationTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([targetUserId, createdAt])
+  @@index([adminId])
+}
+
+model SecurityEvent {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  type      String
+  ipAddress String?
+  userId    String?
+  details   Json?
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([type, createdAt])
+  @@index([userId])
+}

@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Universal device compatibility (portrait/landscape, safe areas, keyboards) */
+
+html {
+  /* iOS Safari / Android: prevent tiny-text auto-zoom on input focus
+     (inputs are 16px+; see components). */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  /* Respect notch / home-indicator insets everywhere. */
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  /* Avoid overscroll/bounce revealing blank page on mobile chat */
+  overscroll-behavior-y: none;
+}
+
+/* Dynamic viewport height (mobile browser chrome) with vh fallback. */
+.chat-viewport {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* Momentum scrolling for long chat histories on touch devices. */
+.scroll-touch {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Respect users who prefer reduced motion (low-end devices, vestibular). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Thin, unobtrusive scrollbars on desktop; hidden track on touch is default. */
+.scroll-touch::-webkit-scrollbar {
+  width: 6px;
+}
+.scroll-touch::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.18);
+  border-radius: 9999px;
+}

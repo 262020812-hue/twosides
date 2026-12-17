@@ -1,0 +1,9 @@
+{
+  "100":  { "vus": 100,   "duration": "45s", "note": "smoke: connection + matchmaking sanity" },
+  "500":  { "vus": 500,   "duration": "60s", "note": "light load" },
+  "1000": { "vus": 1000,  "duration": "90s", "note": "moderate load" },
+  "5000": { "vus": 5000,  "duration": "3m",  "note": "requires multi-instance server + tuned Redis/PG" },
+  "10000": { "vus": 10000, "duration": "5m", "note": "requires distributed load generators (k6 cloud / multiple hosts)" },
+  "20000": { "vus": 20000, "duration": "10m", "note": "production-equivalent infra only; never on a laptop" },
+  "endurance": { "vus": 2000, "duration": "30m", "note": "memory/CPU leak + stability soak at moderate load" }
+}

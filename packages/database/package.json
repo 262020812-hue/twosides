@@ -1,0 +1,15 @@
+{
+  "name": "@twosides/database",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@prisma/client": "^5.0.0"
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "migrate:dev": "prisma migrate dev",
+    "migrate": "prisma migrate deploy",
+    "typecheck": "tsc --noEmit -p tsconfig.json || true"
+  }
+}

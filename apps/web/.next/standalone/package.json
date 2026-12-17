@@ -1,0 +1,36 @@
+{
+  "name": "twosides",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bangladesh-focused anonymous random stranger chat platform",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "db:generate": "turbo run db:generate",
+    "db:push": "prisma db push --schema packages/database/prisma/schema.prisma",
+    "db:migrate": "prisma migrate dev --schema packages/database/prisma/schema.prisma",
+    "load:profile": "node tests/load/harness.mjs",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "db:deploy": "prisma migrate deploy --schema packages/database/prisma/schema.prisma"
+  },
+  "devDependencies": {
+    "@prisma/client": "^6.19.3",
+    "@types/node": "^22.0.0",
+    "prisma": "^6.19.3",
+    "tsup": "^8.5.1",
+    "turbo": "^2.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^1.6.1"
+  },
+  "packageManager": "npm@10.8.0",
+  "engines": {
+    "node": ">=20"
+  }
+}

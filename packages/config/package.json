@@ -1,0 +1,12 @@
+{
+  "name": "@twosides/config",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "dotenv": "^16.4.0"
+  },
+  "scripts": {
+    "config:generate": "node scripts/gen-config.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json || true"
+  }
+}

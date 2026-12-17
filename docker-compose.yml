@@ -1,0 +1,170 @@
+# TwoSides — local + production infrastructure.
+# Local:  docker compose up -d db redis   (dev)
+# Full:   docker compose --profile full up --build
+# Prod scale-out: docker compose --profile prod up --build --scale server=4
+# NOTE: horizontal scaling needs the socket.io Redis adapter + unique SERVER_ID
+# per replica (see docs/scaling.md). Compose assigns distinct SERVER_IDs via
+# the server-replica service below for the prod profile.
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.web
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_BASE=${NEXT_PUBLIC_API_BASE:-http://localhost:4000}
+    depends_on:
+      - server
+
+  server:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.server
+    ports:
+      - "4000:4000"
+    environment:
+      - NODE_ENV=${NODE_ENV:-development}
+      - PORT=4000
+      - DATABASE_URL=${DATABASE_URL:-postgresql://user:pass@db:5432/twosides}
+      - REDIS_URL=redis://redis:6379
+      - CORS_ORIGIN=${CORS_ORIGIN:-http://localhost:3000}
+      - COOKIE_SECURE=${COOKIE_SECURE:-false}
+      - SESSION_SECRET=${SESSION_SECRET:?SESSION_SECRET is required (set a 32+ char secret)}
+      - GEOIP_PROVIDER=${GEOIP_PROVIDER:-mock}
+      - GEOIP_API_KEY=${GEOIP_API_KEY:-}
+      - ADMIN_SEED_EMAIL=${ADMIN_SEED_EMAIL:-}
+      - ADMIN_SEED_PASSWORD=${ADMIN_SEED_PASSWORD:-}
+      - SERVER_ID=${SERVER_ID:-server-1}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Additional replicas for local scale testing (prod profile).
+  # Usage: docker compose --profile prod up --build server server-2 server-3 server-4
+  server-2:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.server
+    ports:
+      - "4001:4000"
+    environment:
+      - NODE_ENV=${NODE_ENV:-production}
+      - PORT=4000
+      - DATABASE_URL=${DATABASE_URL:-postgresql://user:pass@db:5432/twosides}
+      - REDIS_URL=redis://redis:6379
+      - CORS_ORIGIN=${CORS_ORIGIN:-http://localhost:3000}
+      - COOKIE_SECURE=${COOKIE_SECURE:-true}
+      - SESSION_SECRET=${SESSION_SECRET:-}
+      - GEOIP_PROVIDER=${GEOIP_PROVIDER:-ipinfo}
+      - GEOIP_API_KEY=${GEOIP_API_KEY:-}
+      - SERVER_ID=server-2
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    profiles: ["prod"]
+
+  server-3:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.server
+    ports:
+      - "4002:4000"
+    environment:
+      - NODE_ENV=${NODE_ENV:-production}
+      - PORT=4000
+      - DATABASE_URL=${DATABASE_URL:-postgresql://user:pass@db:5432/twosides}
+      - REDIS_URL=redis://redis:6379
+      - CORS_ORIGIN=${CORS_ORIGIN:-http://localhost:3000}
+      - COOKIE_SECURE=${COOKIE_SECURE:-true}
+      - SESSION_SECRET=${SESSION_SECRET:-}
+      - GEOIP_PROVIDER=${GEOIP_PROVIDER:-ipinfo}
+      - GEOIP_API_KEY=${GEOIP_API_KEY:-}
+      - SERVER_ID=server-3
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    profiles: ["prod"]
+
+  admin:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.admin
+    ports:
+      - "3100:3100"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_BASE=${NEXT_PUBLIC_API_BASE:-http://localhost:4000}
+    depends_on:
+      - server
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_DB=twosides
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-pass}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d twosides"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  lb:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./infrastructure/deployment/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - web
+      - server
+    profiles: ["prod", "full"]
+
+  # Optional: Prometheus + Grafana for metrics (full profile)
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    profiles: ["full"]
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+    depends_on:
+      - prometheus
+    profiles: ["full"]
+
+volumes:
+  postgres_data:
+  redis_data:
