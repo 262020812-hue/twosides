@@ -19,6 +19,6 @@
     }
   ],
   "env": {
-    "NEXT_PUBLIC_API_BASE": "https://twosides-off-script10.vercel.app/api"
+    "NEXT_PUBLIC_API_BASE": "https://twosides-realtime.sugary-acapella-f8f.workers.dev"
   }
 }
