@@ -9,10 +9,13 @@ compatibility_date = "2024-11-01"
 name = "HUB"
 class_name = "Hub"
 
+[exports.Hub]
+type = "durable-object"
+storage = "sqlite"
+
 [vars]
 # Comma-separated browser origins allowed to open /ws (set in production).
-ALLOWED_ORIGINS = "http://localhost:3000"
-# Optional: POST {token} -> 2xx verification endpoint on the HTTP API.
-# AUTH_VERIFY_URL = "https://api.example.com/api/auth/verify-token"
-# Optional: moderation sink endpoints (reports/blocks/ban checks).
-# MODERATION_URL = "https://api.example.com"
+ALLOWED_ORIGINS = "http://localhost:3000,https://twosides-three.vercel.app"
+# Supabase environment variables
+SUPABASE_URL = ""
+SUPABASE_SERVICE_ROLE_KEY = ""

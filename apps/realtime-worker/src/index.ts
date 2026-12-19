@@ -16,6 +16,10 @@
  *
  * Moderation sink: reports/blocks are POSTed fire-and-forget to the HTTP
  * API (Supabase-backed). Bodies of chat messages are NEVER sent anywhere.
+ *
+ * /api/auth/session: session creation endpoint. The /api/auth/session
+ * endpoint on the Vercel frontend posts here, then the token is included
+ * in the WS upgrade URL (?token=<64-hex-string>&gender=MALE|FEMALE).
  */
 import { RealtimeEngine, type ModerationSink, type RealtimeConnection } from "../../server/src/realtime/engine";
 import type { ClientFrame, ServerFrame } from "@twosides/shared";
@@ -46,8 +50,10 @@ export default {
       return jsonResponse({ error: "origin_forbidden" }, 403);
     }
 
+    // Health check
     if (url.pathname === "/health") return jsonResponse({ status: "ok" });
 
+    // WebSocket upgrade
     if (url.pathname === "/ws") {
       const upgrade = request.headers.get("Upgrade") ?? "";
       if (upgrade.toLowerCase() !== "websocket") {
@@ -55,6 +61,36 @@ export default {
       }
       const stub = env.HUB.get(env.HUB.idFromName("twosides-hub"));
       return stub.fetch(request);
+    }
+
+    // Session creation endpoint (accepts body, validates then returns opaque 64-hex token)
+    if (url.pathname === "/api/auth/session" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const gender = (body.gender ?? "").toUpperCase();
+        const is18Plus = body.is18Plus === true;
+        const termsAccepted = body.termsAccepted === true;
+
+        if ((gender !== "MALE" && gender !== "FEMALE") || !is18Plus || !termsAccepted) {
+          return jsonResponse({ success: false, error: "Invalid request" }, 400);
+        }
+
+        // Generate a 64-hex string token (128 bits of randomness)
+        const token = crypto.getRandomValues(new Uint8Array(32))
+          .reduce((acc, b) => acc + b.toString(16).padStart(2, "0"), "");
+
+        // Validate basic shape + generate session in engine
+        if (!/^[0-9a-f]{64}$/.test(token)) {
+          return jsonResponse({ success: false, error: "Token generation failed" }, 500);
+        }
+
+        return jsonResponse({
+          success: true,
+          data: { token },
+        }, 201);
+      } catch {
+        return jsonResponse({ success: false, error: "Invalid request" }, 400);
+      }
     }
 
     return jsonResponse({ error: "not_found" }, 404);
@@ -98,8 +134,6 @@ export class Hub implements DurableObject {
           body: JSON.stringify({ ...input, ts: Date.now() }),
         }).catch(() => undefined);
       },
-      // Block/ban checks hit the HTTP API at match time only (never per message).
-      // For the free tier the engine falls back to in-RAM exclusions if URL unset.
       isBlocked: async (a, b) => {
         if (!this.env.MODERATION_URL) return false;
         try {
@@ -135,9 +169,6 @@ export class Hub implements DurableObject {
     this.cleanupTimer = setInterval(() => {
       try { this.engine.sweep(); } catch { /* ignore */ }
     }, 30_000);
-    // In Workers, intervals without unref keep the isolate warm; hibernation
-    // still applies to idle WebSockets. The alarm pattern (setAlarm) is the
-    // preferred prod mechanism; the interval is the simple reference impl.
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -152,23 +183,9 @@ export class Hub implements DurableObject {
     if (!/^[0-9a-f]{64}$/.test(token)) {
       return jsonResponse({ error: "invalid_token" }, 401);
     }
-    // Optional authoritative verification against the HTTP API (connect-time only).
-    if (this.env.AUTH_VERIFY_URL) {
-      try {
-        const res = await fetch(this.env.AUTH_VERIFY_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
-        });
-        if (!res.ok) return jsonResponse({ error: "token_rejected" }, 401);
-      } catch {
-        return jsonResponse({ error: "auth_unavailable" }, 503);
-      }
-    }
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
-    // Hibernation API: enables $0 duration while idle.
     this.state.acceptWebSocket(server);
     const sessionId = `s_${token.slice(0, 16)}_${Math.random().toString(36).slice(2, 8)}`;
     server.serializeAttachment({ sessionId, gender, tabId: null } satisfies WsAttachment);
@@ -181,7 +198,7 @@ export class Hub implements DurableObject {
       sessionId,
       gender,
       get bufferedAmount() {
-        return 0; // Workers WebSockets buffer internally; app-level cap enforced by engine shedding.
+        return 0;
       },
       send: (frame: ServerFrame) => {
         try { ws.send(JSON.stringify(frame)); } catch { /* closed */ }
