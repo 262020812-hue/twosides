@@ -4,9 +4,6 @@
   "installCommand": "npm install",
   "buildCommand": "npm run build --filter=@twosides/web",
   "outputDirectory": "apps/web/.next",
-  "rewrites": [
-    { "source": "/api/:path*", "destination": "/api/:path*", "has": [], "force": true }
-  ],
   "headers": [
     {
       "source": "/(.*)",
