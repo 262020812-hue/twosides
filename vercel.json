@@ -5,7 +5,7 @@
   "buildCommand": "npm run build --filter=@twosides/web",
   "outputDirectory": "apps/web/.next",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api/:path*" }
+    { "source": "/api/:path*", "destination": "https://twosides-realtime.sugary-acapella-f8f.workers.dev/api/:path*" }
   ],
   "headers": [
     {
