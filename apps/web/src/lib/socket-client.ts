@@ -5,7 +5,7 @@ import { useChatStore } from "@/hooks/useChatStore";
 import type { Gender } from "@/hooks/types";
 import type { ClientFrame, ServerFrame } from "@twosides/shared";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:4000";
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "https://twosides-realtime.sugary-acapella-f8f.workers.dev";
 const WS_URL = process.env.NEXT_PUBLIC_WS_URL || API_BASE.replace("http", "ws") + "/ws";
 
 function uuid(): string {
