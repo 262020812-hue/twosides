@@ -1,6 +1,7 @@
 name = "twosides-realtime"
 main = "src/index.ts"
 compatibility_date = "2024-11-01"
+workers_dev = true
 
 # One hub Durable Object holds ALL queues/conversations in RAM (single-writer
 # consistency for atomic matchmaking). WebSocket Hibernation API makes idle

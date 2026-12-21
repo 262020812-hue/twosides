@@ -5,7 +5,7 @@ import { useChatStore } from "@/hooks/useChatStore";
 import type { Gender } from "@/hooks/types";
 import type { ClientFrame, ServerFrame } from "@twosides/shared";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "https://twosides-realtime.linen-digit-7fb.workers.dev";
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "https://twosides-realtime.islamrokibul303101.workers.dev";
 const WS_URL = process.env.NEXT_PUBLIC_WS_URL || API_BASE.replace("http", "ws") + "/ws";
 
 function uuid(): string {
